@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { query, queryOne } from '../lib/db'
 import { requireAuth } from '../middleware/auth'
@@ -238,6 +238,13 @@ async function todayUsage(userId: string, kind: 'translate_pages' | 'audio_regen
   return Number(row?.total ?? 0)
 }
 
+/** Whether this session may act on a story written for `childId`: the child is
+ *  in the caller's family, and a kid login only counts for its own child. */
+async function ownsStoryChild(res: Response, childId: string): Promise<boolean> {
+  if (res.locals.scope === 'child' && res.locals.childId !== childId) return false
+  return !!(await queryOne('select 1 from children where id = $1 and parent_id = $2', [childId, res.locals.userId]))
+}
+
 // POST /api/ai/stories/:id/audio — (re)generate audio for an existing AI story,
 // so stories made before audio existed (or before TTS was configured) get a voice.
 router.post('/stories/:id/audio', requireAuth, asyncHandler(async (req, res) => {
@@ -247,9 +254,7 @@ router.post('/stories/:id/audio', requireAuth, asyncHandler(async (req, res) => 
   if (!story?.created_for_child) { res.status(404).json({ data: null, error: 'Story not found' }); return }
 
   // Ownership: the AI story's child must belong to the caller.
-  const owns = await queryOne('select 1 from children where id = $1 and parent_id = $2',
-    [story.created_for_child, res.locals.userId])
-  if (!owns) { res.status(403).json({ data: null, error: 'Forbidden' }); return }
+  if (!(await ownsStoryChild(res, story.created_for_child))) { res.status(403).json({ data: null, error: 'Forbidden' }); return }
 
   const pages = await query<{ id: string; text_persian: string }>(
     'select id, text_persian from story_pages where story_id = $1 order by page_number', [storyId])
@@ -281,6 +286,12 @@ router.post('/stories/:id/translate', requireAuth, asyncHandler(async (req, res)
   const lang = String(req.body?.lang ?? '')
   if (!isTranslationLang(lang) || lang === 'en') {
     res.status(400).json({ data: null, error: 'زبان نامعتبر' }); return
+  }
+  // Folk tales belong to everyone; a story made for one child does not.
+  const story = await queryOne<{ created_for_child: string | null }>(
+    'select created_for_child from stories where id = $1', [storyId])
+  if (!story || (story.created_for_child && !(await ownsStoryChild(res, story.created_for_child)))) {
+    res.status(404).json({ data: null, error: 'Story not found' }); return
   }
   const settings = await getAiSettings()
   if (!settings) { res.status(503).json({ data: null, error: 'ترجمه فعلاً در دسترس نیست' }); return }

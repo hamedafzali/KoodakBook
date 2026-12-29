@@ -179,8 +179,14 @@ router.post('/users/:id/suspend', requireAdmin, requirePermission('users.suspend
   res.json({ data: { ok: true }, error: null })
 }))
 router.post('/users/:id/reactivate', requireAdmin, requirePermission('users.suspend'), asyncHandler(async (req, res) => {
+  const u = await queryOne<{ email: string }>('select email from users where id = $1', [req.params.id])
+  if (!u) { res.status(404).json({ data: null, error: 'User not found' }); return }
+  // Reactivating an admin gives them their admin access back.
+  if (!(await mayManageAccount(res, { id: String(req.params.id), email: u.email }))) {
+    res.status(403).json({ data: null, error: ADMIN_TARGET }); return
+  }
   await query('update users set status = $1 where id = $2', ['active', req.params.id])
-  await logAudit(res.locals.adminEmail, 'user.reactivate', 'user', String(req.params.id), {})
+  await logAudit(res.locals.adminEmail, 'user.reactivate', 'user', String(req.params.id), { email: u.email })
   res.json({ data: { ok: true }, error: null })
 }))
 
@@ -207,8 +213,9 @@ router.get('/users/:id/activity', requireAdmin, requirePermission('users.read'),
 // ── Export a family's data (GDPR) ────────────────────────
 router.get('/users/:id/export', requireAdmin, requirePermission('users.export'), asyncHandler(async (req, res) => {
   const id = req.params.id
-  const user = await queryOne('select id, email, plan, plan_expires_at, status, created_at from users where id = $1', [id])
+  const user = await queryOne<{ id: string; email: string }>('select id, email, plan, plan_expires_at, status, created_at from users where id = $1', [id])
   if (!user) { res.status(404).json({ data: null, error: 'User not found' }); return }
+  if (!(await mayManageAccount(res, user))) { res.status(403).json({ data: null, error: ADMIN_TARGET }); return }
   const [children, words, lessons, stories, sessions] = await Promise.all([
     query('select * from children where parent_id = $1', [id]),
     query('select cwp.* from child_word_progress cwp join children c on c.id = cwp.child_id where c.parent_id = $1', [id]),

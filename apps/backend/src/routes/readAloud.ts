@@ -4,6 +4,7 @@ import path from 'path'
 import fs from 'fs'
 import fsp from 'fs/promises'
 import crypto from 'crypto'
+import { pipeline } from 'stream'
 import { query, queryOne } from '../lib/db'
 import { requireAuth, requireParent } from '../middleware/auth'
 import { requireChildOwner } from '../middleware/childOwner'
@@ -176,7 +177,13 @@ router.get('/:id/audio', requireAuth, asyncHandler(async (req, res) => {
   res.setHeader('Content-Type', rec.mime_type)
   res.setHeader('Cache-Control', 'no-store, private')
   res.setHeader('Content-Disposition', 'inline')
-  fs.createReadStream(abs).pipe(res)
+  // pipeline, not pipe: a read error (the file was deleted a moment ago) must end
+  // this response, not the process, and a client that leaves must free the file.
+  pipeline(fs.createReadStream(abs), res, (err) => {
+    if (err && (err as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+      console.error('[read-aloud] stream failed:', err.message)
+    }
+  })
 }))
 
 // ── Parent actions ────────────────────────────────────────

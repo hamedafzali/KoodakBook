@@ -93,7 +93,11 @@ router.post('/request', requireAuth, requireParent, requireChildOwner, async (re
 
 // ── GET /api/friends/requests ────────────────────────────────────────────
 // Incoming pending requests addressed to any of this parent's children.
-router.get('/requests', requireAuth, requireParent, async (_req, res) => {
+// A kid-login session gets an empty list, not a 403: a parent can open the
+// parent area with their PIN on such a device, and installed apps show the whole
+// friends screen as failed when this call does. Answering requests stays blocked.
+router.get('/requests', requireAuth, async (_req, res) => {
+  if (res.locals.scope === 'child') { res.json({ data: [], error: null }); return }
   const rows = await query(
     `select f.id, f.created_at,
             rc.name as requester_name,

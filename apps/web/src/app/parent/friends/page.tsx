@@ -37,6 +37,8 @@ export default function ParentFriendsPage() {
       api.get<Friend[]>(`/api/friends/of/${childId}`),
     ])
     if (codeRes.data) setCode(codeRes.data.code)
+    // e.g. a device signed in as the child: say why there is no code.
+    else if (codeRes.error) setMsg({ ok: false, text: codeRes.error })
     setFriends(friendsRes.data ?? [])
   }, [])
 

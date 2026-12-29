@@ -3,19 +3,15 @@ import type { Request } from 'express'
 /**
  * The real client IP for rate-limiting, resolved for our proxy chain:
  *
- *     client → Cloudflare edge → cloudflared → nginx → backend
+ *     client → Cloudflare edge → cloudflared → web container → backend
  *
- * `req.ip` is useless here: `trust proxy` is unset, so it is the socket peer —
- * nginx's container address — which is IDENTICAL for every request. Keying a
- * limiter on it makes the limit GLOBAL (one attacker exhausts the budget and
- * denies everyone), not per-client.
+ * `req.ip` is the web container's address, the same for every family, so a
+ * limiter keyed on it would lock everyone out together.
  *
- * Cloudflare stamps the true client IP into `CF-Connecting-IP` at its edge and
- * cloudflared forwards it; the client cannot spoof it (Cloudflare overwrites any
- * value the client sends). nginx passes non-overridden request headers straight
- * through to the upstream, so it reaches us intact. `X-Real-IP` (set by nginx)
- * is only the cloudflared hop, so it is a weak fallback used just for direct/LAN
- * requests that never traversed Cloudflare.
+ * Cloudflare overwrites `CF-Connecting-IP` at its edge, so internet clients
+ * can't fake it, and the web container passes it on. Someone on the server's own
+ * network who calls the ports directly can send any value: these limits do not
+ * hold against them.
  */
 export function clientIp(req: Request): string {
   const cf = req.headers['cf-connecting-ip']
