@@ -64,3 +64,6 @@ scripts/.venv/
 # claude code (local session settings)
 .claude/settings.local.json
 .claude/settings.json
+
+# image-generation API keys
+tools/word-images/.secrets/
