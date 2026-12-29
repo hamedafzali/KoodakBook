@@ -64,7 +64,7 @@ Before a store release, in order:
    in `app.json`, project `@hamed.afzali/koodakbook`).
 2. **Icon/adaptive-icon art.** `app.json` points at `assets/icon.png` /
    `assets/adaptive-icon.png` — سیمرغ (Simorgh), rendered as static SVG
-   straight from the `pixel-wizards-charachters` rig
+   straight from the `actorpals` rig
    (`renderActorSVG(CHARACTERS.simorgh, {...defaultFrame('simorgh'),
    emotion:'happy'}, 1024)`, apps/mobile/assets/simorgh-source.svg is the
    source) and rasterized with `sharp` -- not app-local art, not a design
@@ -74,7 +74,7 @@ Before a store release, in order:
    transparent-padded, so Android's adaptive-icon mask (crops to roughly
    the center 66%) doesn't clip the wingtips or crest. Regenerate either
    at a different size/emotion by re-running the node snippet against
-   `pixel-wizards-charachters` and re-rasterizing with `sharp`.
+   `actorpals` and re-rasterizing with `sharp`.
 3. **Store listing.** No screenshots, feature graphic, or store
    description exist anywhere in this repo yet — all still need to be
    produced before Play Console will accept a submission.

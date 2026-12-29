@@ -8,8 +8,7 @@ interface Props {
 
 /* چرخی — the cast's vehicle character — fronts every wait in the app, not
  * Simorgh: loading/progress is چرخی's room (cast-assignment pass). Bobs on
- * its own suspension via the rig's real `roll` gait (PixelWizardsCharachters
- * 1.1.0) — a body-mechanic the rig itself now drives frame-by-frame, so the
+ * its own suspension via the rig's real `roll` gait (actorpals) — a body-mechanic the rig itself now drives frame-by-frame, so the
  * borrowed `motion.div` float this used while that gait didn't exist yet is
  * gone; the wrapper is a plain positioning div now. */
 export default function LoadingScreen({ message = 'در حال بارگذاری...' }: Props) {

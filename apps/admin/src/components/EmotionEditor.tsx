@@ -5,20 +5,37 @@
 // character's `animation.emotions` JSON. The web app renders characters with
 // these values, so tuning here changes how the real app emotes.
 import { useMemo, useState } from 'react'
-import { CharacterActor } from 'pixel-wizards-charachters/react'
-import { CHARACTERS, EMOTIONS, EMOTION_LABELS } from 'pixel-wizards-charachters'
-import type { EmotionName, EmotionOverrides, EmotionSpec } from 'pixel-wizards-charachters'
+import { CharacterActor } from 'actorpals/react'
+import { CHARACTERS, EMOTIONS } from 'actorpals'
+import type { EmotionName, EmotionOverrides, EmotionSpec } from 'actorpals'
 
 const EMOTION_ORDER: EmotionName[] = [
   'neutral', 'happy', 'excited', 'thinking', 'encouraging', 'sad', 'surprised', 'sleepy', 'love',
   'confused', 'proud', 'shy',
 ]
 
+// The library's own EMOTION_LABELS are English since actorpals 2.0; this panel
+// is Persian, so it keeps its own.
+const EMOTION_LABELS: Record<EmotionName, string> = {
+  neutral: 'آرام', happy: 'خوشحال', excited: 'هیجان', thinking: 'کنجکاو',
+  encouraging: 'تشویق', sad: 'ناراحت', surprised: 'شگفت', sleepy: 'خواب‌آلود',
+  love: 'عاشق', confused: 'گیج', proud: 'سربلند', shy: 'خجالتی',
+}
+
+// Every MouthName: the presets use most of them, so a missing one would leave
+// the select showing the wrong value. Keep in step with the backend's
+// emotionPatchSchema (apps/backend/src/routes/characters.ts).
 const MOUTHS: { id: EmotionSpec['mouth']; label: string }[] = [
   { id: 'soft', label: 'نرم' },
   { id: 'big', label: 'لبخند بزرگ' },
   { id: 'frown', label: 'اخم' },
   { id: 'o', label: 'گرد (اوه)' },
+  { id: 'grin', label: 'خنده‌ی باز' },
+  { id: 'smirk', label: 'لبخند کج' },
+  { id: 'wavy', label: 'موج‌دار' },
+  { id: 'tiny', label: 'کوچک' },
+  { id: 'yawn', label: 'خمیازه' },
+  { id: 'side', label: 'یک‌وری' },
 ]
 
 const BROWS: { id: EmotionSpec['brow']; label: string }[] = [

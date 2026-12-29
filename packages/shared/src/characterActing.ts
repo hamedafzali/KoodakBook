@@ -24,7 +24,7 @@ export interface PerfFrame {
   mood?: ActingMood
   /**
    * The rig's actual viseme shape for this beat ('rest' | 'aa' | 'mbp' | 'u' |
-   * 'l' — pixel-wizards-charachters' VisemeName), when a `classify` was
+   * 'l' — actorpals' VisemeName), when a `classify` was
    * supplied to {@link buildPerformance}. String, not that type, so this
    * package stays dependency-free for mobile/backend — only web's own
    * `classify` callback knows the real union. Omit to leave the shape alone
@@ -102,7 +102,7 @@ export interface BuildOpts {
   totalMs?: number
   /**
    * Override the built-in `visemeOpen` table with the rig's OWN Persian
-   * viseme classification (pixel-wizards-charachters' `PMAP`/`VISEMES`) —
+   * viseme classification (actorpals' `PMAP`/`VISEMES`) —
    * the real mouth SHAPE for each letter (closed lips for م/ب/پ, rounded for
    * او, tongue for ل/ن/ت…), not just an openness amount on a fixed shape.
    * Only web can pass this (it is the only platform that renders the rig);

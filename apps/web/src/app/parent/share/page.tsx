@@ -9,7 +9,7 @@ import { isLoggedIn } from '@/lib/auth'
 import { pickChild } from '@/lib/activeChild'
 import type { DashboardSummary, Child } from '@koodakbook/shared'
 import { buildShareText } from '@koodakbook/shared'
-import { CHARACTERS, defaultFrame, renderActorSVG } from 'pixel-wizards-charachters'
+import { CHARACTERS, defaultFrame, renderActorSVG } from 'actorpals'
 import { containerWidths } from '@/components/shared/layout'
 import { PageHeader } from '@/components/parent/flat'
 
@@ -39,7 +39,7 @@ function token(name: string, fallback: string): string {
   return v || fallback
 }
 
-/** سیمرغ, rendered from the same pixel-wizards-charachters art the app draws
+/** سیمرغ, rendered from the same actorpals art the app draws
  *  everywhere else (renderActorSVG is the library's own static SVG render),
  *  rasterised on a scratch canvas first. Returns null when the SVG can't be
  *  loaded or the scratch canvas comes out tainted (an engine that treats SVG

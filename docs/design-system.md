@@ -53,7 +53,7 @@ SectionTitle) + PageHeader/BottomNav. Parent material in
    scale, and forces a bidi switch inside an RTL run — so it never does the job
    of a utility affordance, and never appears in the parent app's chrome.
    *Content* emoji (apples a child counts, board tokens, badge faces) are
-   subject matter for `pixel-wizards-charachters`.
+   subject matter for `actorpals`.
 9. **Identity/BottomNav/feedback/celebration emoji render through `<Emoji>`,
    not a raw character.** `apps/web/src/components/shared/Emoji.tsx` serves
    Fluent Emoji ("Color" style, one glyph fell back to "Flat" over the 15KB

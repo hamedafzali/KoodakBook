@@ -446,7 +446,7 @@ body {
   --clay-fill: var(--ramp-brand-bright);
   --clay-edge: var(--ramp-brand-deep);
   --clay-ink: var(--ramp-brand-ink);
-  /* The four light cues the character art already uses (pixel-wizards-charachters
+  /* The four light cues the character art already uses (actorpals
    * draws every character with a specular top-left, a rim along the top edge, a
    * hue-matched ambient shadow and a contact shadow). Before this, a clay tile
    * had only the rim and the edge, so finished character art sat on a surface

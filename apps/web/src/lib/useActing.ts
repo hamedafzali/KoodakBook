@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { onActing, onSpeaking } from './speech'
 import type { ActingMood } from '@koodakbook/shared'
-import type { VisemeName } from 'pixel-wizards-charachters'
+import type { VisemeName } from 'actorpals'
 
 /** Subscribes to the speech lib's acting broadcast: `mouth` (viseme openness
  *  0..1) and `mood` follow the actual words being spoken, and `speaking` is the

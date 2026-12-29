@@ -28,7 +28,7 @@ import {
  * What is NOT in scope: emoji used as *content* rather than chrome — the
  * apples a child counts in /child/math/counting, the animal characters in
  * the friends row. Those are subject matter, and they belong to real
- * illustration (pixel-wizards-charachters), not to an icon set. Swapping
+ * illustration (actorpals), not to an icon set. Swapping
  * them for outline glyphs would make the learning content worse, not better.
  * Grep for EMOJI-CONTENT to find the ones deliberately left alone. */
 

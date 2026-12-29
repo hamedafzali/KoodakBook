@@ -25,7 +25,7 @@ import { Icon } from '@/components/icons'
 
 // EMOJI-CONTENT: player tokens and reactions are game *pieces* and expressive
 // content between two children — not UI affordances. They want real character
-// art from pixel-wizards-charachters, not an outline glyph set.
+// art from actorpals, not an outline glyph set.
 const TOKEN_EMOJI = ['🧒', '👧']
 const REACTIONS = ['👏', '🎉', '😄', '⭐', '💪']
 /** Persian names for the emoji-only reaction buttons — without them a screen

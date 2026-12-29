@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native'
 import type { AppCharacter } from '@koodakbook/shared'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { CharacterArt } from '@/components/Clay'
 import { hasCharacterArt } from '@/lib/characterSvg'
 import { fonts, naturalLineHeight, radii, ramps, type Ramp } from '@/lib/theme'

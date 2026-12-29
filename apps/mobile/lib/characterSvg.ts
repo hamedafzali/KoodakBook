@@ -1,10 +1,10 @@
-import { CHARACTERS, defaultFrame, renderActorSVG } from 'pixel-wizards-charachters'
-import type { ActorFrame, EmotionName } from 'pixel-wizards-charachters'
+import { CHARACTERS, defaultFrame, renderActorSVG } from 'actorpals'
+import type { ActorFrame, EmotionName } from 'actorpals'
 
 /**
  * Static (non-animated) character art for places mobile has no rig mounted —
  * a splash screen, a share card, anywhere a single still pose is enough.
- * `pixel-wizards-charachters`'s `ActorRig` is DOM-only (it mounts into an
+ * `actorpals`'s `ActorRig` is DOM-only (it mounts into an
  * `HTMLDivElement` and mutates it imperatively — see the library's
  * `react.tsx`), so it cannot run in React Native at all. `renderActorSVG` is
  * the one part of the library that's a pure string builder with no DOM
@@ -13,13 +13,20 @@ import type { ActorFrame, EmotionName } from 'pixel-wizards-charachters'
  * every still-pose use; a *moving* character (petting, gestures, lip-sync)
  * needs a real RN port of `ActorRig`, which this does not attempt.
  *
- * One adjustment: the web build gets each character's eyelid colour from a
+ * Two adjustments, both because `SvgXml` isn't a browser and has no CSS engine.
+ *
+ * 1. Poses. The library bakes the emotion's pose (tilted head, moved irises,
+ * brows) in as CSS: `style="transform-origin:…px …px;transform:…"`, with px/deg
+ * units. react-native-svg only parses unitless SVG transforms and drops
+ * anything else with a console error, so `inlineCssTransforms` rewrites them as
+ * the equivalent `transform="…"` attribute.
+ *
+ * 2. Lid colour. The web build gets each character's eyelid colour from a
  * CSS custom property (`style="--lidfill:…"` on the root `<svg>`, read back
  * inside as `fill="var(--lidfill)"`). `SvgXml`'s parser doesn't resolve CSS
  * variables — there's no cascade, it isn't a browser — so `var(--lidfill)`
  * would pass straight through as a literal, invalid `fill` and the lid
- * ellipse would fail to paint. Inlining the character's own `lidColor` here
- * fixes that without touching the library.
+ * ellipse would fail to paint, so the character's own `lidColor` is inlined.
  */
 export function characterSvg(
   slug: string,
@@ -33,7 +40,28 @@ export function characterSvg(
     intensity: opts.intensity ?? base.intensity,
   }
   const svg = renderActorSVG(spec, frame, opts.size ?? 120)
-  return svg.replace(/var\(--lidfill\)/g, spec.lidColor)
+  return inlineCssTransforms(svg).replace(/var\(--lidfill\)/g, spec.lidColor)
+}
+
+/** `style="transform-origin:OX OY;transform:F…"` → `transform="F…"`, SVG
+ *  syntax. Only rotation depends on the origin (translation doesn't), and SVG's
+ *  `rotate(a ox oy)` takes it directly. Styles without a transform are kept. */
+function inlineCssTransforms(svg: string): string {
+  return svg.replace(/ style="([^"]*)"/g, (whole, css: string) => {
+    const transform = /(?:^|;)\s*transform:([^;]+)/.exec(css)?.[1]
+    if (!transform) return whole
+    const origin = /(?:^|;)\s*transform-origin:\s*(\S+?)px\s+([^\s;]+?)px/.exec(css)
+    const pivot = origin ? ` ${origin[1]} ${origin[2]}` : ''
+    const out: string[] = []
+    for (const [, fn, args] of transform.matchAll(/(\w+)\(([^)]*)\)/g)) {
+      const [a = 0, b = 0] = args.split(',').map(parseFloat)
+      if (fn === 'translate') out.push(`translate(${a} ${b})`)
+      else if (fn === 'translateX') out.push(`translate(${a} 0)`)
+      else if (fn === 'translateY') out.push(`translate(0 ${a})`)
+      else if (fn === 'rotate') out.push(`rotate(${a}${pivot})`)
+    }
+    return out.length ? ` transform="${out.join(' ')}"` : ''
+  })
 }
 
 /** The cast the library draws (roster order): simorgh, roozi, ava, pashmak,

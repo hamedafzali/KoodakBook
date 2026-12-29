@@ -1,11 +1,11 @@
 'use client'
 // MIRROR of apps/web/src/components/child/Mascot.tsx — keep in sync.
 // Simorgh — the app mascot — now renders from the standalone
-// `pixel-wizards-charachters` library, the same npm package that powers every
+// `actorpals` library, the same npm package that powers every
 // character. One source of truth for the art; keeps the exact
 // {size, mood, className} API every call site already uses.
-import { CharacterActor } from 'pixel-wizards-charachters/react'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import { CharacterActor } from 'actorpals/react'
+import type { EmotionName } from 'actorpals'
 
 interface Props {
   size?: number

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Modal, StyleSheet, Text, View } from 'react-native'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { CharacterArt, ClayButton, TextButton } from '@/components/Clay'
 import { markTutorialSeen } from '@/lib/prefs'
 import { toPersianDigits } from '@koodakbook/shared'

@@ -9,8 +9,8 @@ import { buildPerformance, type ActingMood } from '@koodakbook/shared'
 // lips for م/ب/پ, rounded for او, tongue for ل/ن/ت…), not a shape-blind
 // openness guess. This is the one place that duplication would otherwise
 // creep back into: buildPerformance takes it as a plug-in precisely so the
-// classification itself stays owned by pixel-wizards-charachters.
-import { PMAP, VISEMES } from 'pixel-wizards-charachters'
+// classification itself stays owned by actorpals.
+import { PMAP, VISEMES } from 'actorpals'
 
 function classifyViseme(ch: string): { mouth: number; viseme: string } | null {
   const v = PMAP[ch]

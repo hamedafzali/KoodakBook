@@ -179,7 +179,7 @@ export const LESSON_TYPE_LABEL: Record<string, string> = {
 /**
  * EMOJI-CONTENT: a badge's face is the collectible itself — the thing a child
  * earns and looks at, not an affordance. These stay emoji until
- * pixel-wizards-charachters supplies real badge art; the *locked* state, which
+ * actorpals supplies real badge art; the *locked* state, which
  * is chrome, already uses the icon set. See apps/web/src/components/icons.tsx.
  */
 export const BADGE_EMOJI: Record<string, string> = {

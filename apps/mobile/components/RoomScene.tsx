@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { I18nManager, Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { goBack } from '@/lib/navigation'
 import { colors, fonts, iconSize, scenery, shape, spacing, textSize, textStart, ui, type Ramp } from '@/lib/theme'
 import { CharacterArt, HostAvatar, ClaySurface, ProgressTrack } from '@/components/Clay'

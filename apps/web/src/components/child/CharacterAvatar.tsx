@@ -1,16 +1,16 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { CharacterActor } from 'pixel-wizards-charachters/react'
-import { CHARACTERS, PetDriver } from 'pixel-wizards-charachters'
-import type { ActorRig, ActorFrame, Gesture, EmotionOverrides, VisemeName, Locomotion } from 'pixel-wizards-charachters'
-import type { ThreeActor } from 'pixel-wizards-charachters/three'
+import { CharacterActor } from 'actorpals/react'
+import { CHARACTERS, PetDriver } from 'actorpals'
+import type { ActorRig, ActorFrame, Gesture, EmotionOverrides, VisemeName, Locomotion } from 'actorpals'
+import type { ThreeActor } from 'actorpals/three'
 import Actor3D from './Actor3D'
 import { useCharacterEmotions } from '@/lib/characterEmotions'
 import { MOOD_TO_EMOTION, MOOD_INTENSITY, type CharacterMood } from './mood'
 
 /* Character visuals + ACTING.
  *
- * A thin adapter over the `pixel-wizards-charachters` library: the
+ * A thin adapter over the `actorpals` library: the
  * illustration-grade art, the animation rig, Persian-viseme lip-sync, gaze,
  * brows, gestures and locomotion all live in that npm package. EVERY character
  * — including سیمرغ (the mascot) — renders from the library, so nothing comes
@@ -24,7 +24,7 @@ import { MOOD_TO_EMOTION, MOOD_INTENSITY, type CharacterMood } from './mood'
  *             with `mouth`; omitted, the shape stays 'rest' (today's flap).
  *  - pettable: opt-in stroke interaction (see below).
  *
- * 3D (pixel-wizards-charachters/three). At `size >= THREE_MIN_SIZE` (or when
+ * 3D (actorpals/three). At `size >= THREE_MIN_SIZE` (or when
  * `three` is set) the avatar upgrades from the SVG rig to the library's real
  * 3D model. The SVG renders first (server-side and instantly), the 3D model
  * loads in the background, and the swap happens only once the 3D model is

@@ -46,7 +46,7 @@ export const MODULE: Record<ModuleKey, {
   solid: string     // chunky tile fill (bright) — dark ink sits on this
   edge: string      // chunky tile 3D bottom edge (deep) — white text sits on this
   /** The cast member who "runs" this room — rendered on ModuleCard instead of
-   *  the emoji when set (pixel-wizards-charachters slug). Not every module
+   *  the emoji when set (actorpals slug). Not every module
    *  gets one: a host only where a character genuinely fits the room, never
    *  forced onto all ten just for coverage. */
   character?: string
@@ -71,7 +71,7 @@ export const MODULE: Record<ModuleKey, {
   rewards: { character: 'simorgh', emoji: '🏆', icon: 'rewards', chip: 'bg-rewards-soft text-rewards-ink', bar: 'bg-rewards-bright', soft: 'bg-rewards-soft', solid: 'bg-rewards-bright', edge: 'border-rewards-deep' },
   videos:  { emoji: '🎬', icon: 'videos',  chip: 'bg-videos-soft text-videos-ink',   bar: 'bg-videos-bright',  soft: 'bg-videos-soft',  solid: 'bg-videos-bright',  edge: 'border-videos-deep' },
 }
-/* چرخی (pixel-wizards-charachters v1.3.1, role جاده‌ها/"roads") is
+/* چرخی (actorpals slug `charkhi`, role "Roads") is
  * deliberately absent from MODULE above — it doesn't host a content module,
  * it's meant to live on the home screen's journey-path illustration (see the
  * redesign plan doc / WebHome.dc.html mockup). Every other cast member's

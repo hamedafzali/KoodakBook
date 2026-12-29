@@ -134,7 +134,7 @@ const HOST_NAME: Record<string, string> = {
 }
 
 // Ramp + cast host per room -- ported 1:1 from web's kit.tsx `MODULE` record
-// (pixel-wizards-charachters roles reconciled to this same mapping this
+// (actorpals roles reconciled to this same mapping this
 // session; see the library's CHARACTERS doc comment). `write`/`phonics`/
 // `friends` have no host in kit.tsx either -- not every room gets one.
 const TILES = [

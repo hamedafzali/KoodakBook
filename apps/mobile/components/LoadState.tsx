@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { CharacterArt, ClayButton, TextButton } from '@/components/Clay'
 import { colors, fonts, ramps, scenery, spacing, textSize, ui, type Ramp } from '@/lib/theme'
 

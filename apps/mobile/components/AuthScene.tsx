@@ -5,7 +5,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { CharacterArt } from '@/components/Clay'
 import { Icon } from '@/components/Icon'
 import { SvgSparkle } from '@/components/Illustrations'

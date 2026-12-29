@@ -1,11 +1,11 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import { CHARACTERS } from 'pixel-wizards-charachters'
-import type { EmotionOverrides } from 'pixel-wizards-charachters'
-import type { ThreeActor } from 'pixel-wizards-charachters/three'
+import { CHARACTERS } from 'actorpals'
+import type { EmotionOverrides } from 'actorpals'
+import type { ThreeActor } from 'actorpals/three'
 
 /* The 3D renderer for a character — a thin, app-agnostic wrapper around the
- * library's `ThreeActor` (pixel-wizards-charachters/three, three.js).
+ * library's `ThreeActor` (actorpals/three, three.js).
  *
  * Three constraints shape it:
  *
@@ -94,7 +94,7 @@ export default function Actor3D({ character, size, emotions, onActor, className 
       try {
         await prev
         if (cancelled) { finish(); return }
-        const { ThreeActor } = await import('pixel-wizards-charachters/three')
+        const { ThreeActor } = await import('actorpals/three')
         if (cancelled) { finish(); return }
         // fallback:false → throws (leaving the host empty) when there's no
         // WebGL, instead of silently mounting a second SVG rig on top of ours.

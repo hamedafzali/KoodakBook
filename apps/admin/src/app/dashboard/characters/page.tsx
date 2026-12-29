@@ -6,7 +6,7 @@ import CharacterAvatar, { type CharacterMood } from '@/components/CharacterAvata
 import EmotionEditor from '@/components/EmotionEditor'
 import { useActing } from '@/lib/useActing'
 import { SCENE_SLUGS, SCENE_LABELS, type AppCharacter, type SceneSlug } from '@koodakbook/shared'
-import type { EmotionOverrides } from 'pixel-wizards-charachters'
+import type { EmotionOverrides } from 'actorpals'
 import { Icon } from '@/components/icons'
 
 /* شخصیت‌ها — the character registry (docs/character-system-plan.md).

@@ -174,7 +174,7 @@ type TileProps = {
    *  room). `icon` stays required as the fall-back the locked state and the
    *  aria path use — a tile is never left without a glyph of some kind. */
   glyph?: string
-  /** Cast member fronting this tile (pixel-wizards-charachters slug) — takes
+  /** Cast member fronting this tile (actorpals slug) — takes
    *  over from `glyph`/`icon` when set, so a module's room can be run by a
    *  face instead of an emoji. */
   character?: string

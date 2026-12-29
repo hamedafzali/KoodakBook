@@ -56,7 +56,7 @@ const axis = z.number().min(-1).max(1)
 const emotionPatchSchema = z.object({
   squint: z.number().min(0).max(1).optional(),
   wide: z.number().min(0).max(1).optional(),
-  mouth: z.enum(['soft', 'big', 'frown', 'o']).optional(),
+  mouth: z.enum(['soft', 'big', 'frown', 'o', 'grin', 'smirk', 'wavy', 'tiny', 'yawn', 'side']).optional(),
   brow: z.enum(['idle', 'happy', 'excited', 'thinking', 'encouraging', 'sad', 'surprised', 'sleepy', 'confused', 'proud', 'shy']).optional(),
   gaze: z.object({ x: axis, y: axis }).optional(),
 }).strict()

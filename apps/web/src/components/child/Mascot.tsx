@@ -1,10 +1,10 @@
 'use client'
 // Simorgh — the app mascot — renders from the standalone
-// `pixel-wizards-charachters` library, the same npm package that powers every
+// `actorpals` library, the same npm package that powers every
 // character. One source of truth for the art; this keeps the exact
 // {size, mood, className} API every call site already uses. Idle float /
 // excited bounce come from the library rig itself.
-import { CharacterActor } from 'pixel-wizards-charachters/react'
+import { CharacterActor } from 'actorpals/react'
 import { useCharacterEmotions } from '@/lib/characterEmotions'
 import { MOOD_TO_EMOTION, MOOD_INTENSITY, type CharacterMood } from './mood'
 

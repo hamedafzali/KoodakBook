@@ -88,11 +88,11 @@ export interface AudioSectionConfig {
 
 // ── Interactive characters (mig 042) ───────────────────────
 /** Per-emotion tuning stored in `characters.animation.emotions` and applied by
- *  the `pixel-wizards-charachters` rig. Sparse — only changed channels. */
+ *  the `actorpals` rig. Sparse — only changed channels. */
 export interface EmotionOverride {
   squint?: number
   wide?: number
-  mouth?: 'soft' | 'big' | 'frown' | 'o'
+  mouth?: 'soft' | 'big' | 'frown' | 'o' | 'grin' | 'smirk' | 'wavy' | 'tiny' | 'yawn' | 'side'
   brow?: 'idle' | 'happy' | 'excited' | 'thinking' | 'encouraging' | 'sad' | 'surprised' | 'sleepy' | 'confused' | 'proud' | 'shy'
   /** where the emotion itself points the eyes, each axis -1..1 (added to gaze) */
   gaze?: { x: number; y: number }

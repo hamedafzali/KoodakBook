@@ -1,13 +1,13 @@
 'use client'
 // MIRROR of apps/web/src/components/child/CharacterAvatar.tsx — keep in sync.
-// Thin adapter over the standalone `pixel-wizards-charachters` library
+// Thin adapter over the standalone `actorpals` library
 // (npm-publishable). EVERY character — including سیمرغ — renders from the
 // library; unknown slugs fall back to سیمرغ. Keeps the exact call-site API the
 // admin app already uses.
 import { useEffect, useRef } from 'react'
-import { CharacterActor } from 'pixel-wizards-charachters/react'
-import { CHARACTERS } from 'pixel-wizards-charachters'
-import type { ActorRig, EmotionName, EmotionOverrides } from 'pixel-wizards-charachters'
+import { CharacterActor } from 'actorpals/react'
+import { CHARACTERS } from 'actorpals'
+import type { ActorRig, EmotionName, EmotionOverrides } from 'actorpals'
 
 export type CharacterMood = 'idle' | 'happy' | 'excited' | 'encouraging' | 'thinking'
 

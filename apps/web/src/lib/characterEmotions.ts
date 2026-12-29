@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { AppCharacter } from '@koodakbook/shared'
-import type { EmotionOverrides } from 'pixel-wizards-charachters'
+import type { EmotionOverrides } from 'actorpals'
 
 let cache: Record<string, EmotionOverrides> | null = null
 let inflight: Promise<Record<string, EmotionOverrides>> | null = null

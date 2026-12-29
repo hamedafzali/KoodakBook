@@ -5,7 +5,7 @@ import {
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Svg, { Defs, RadialGradient, Rect, Stop, SvgXml } from 'react-native-svg'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { characterSvg } from '@/lib/characterSvg'
 import { Icon, type IconName } from '@/components/Icon'
 import {
@@ -37,7 +37,7 @@ import {
  *           For the single most important card on a screen, not for tiles.
  *
  * The top-left light is a lighting convention shared with the character art
- * (pixel-wizards-charachters lights every character from the top-left), not
+ * (actorpals lights every character from the top-left), not
  * a reading direction, so it deliberately does not mirror under RTL.
  *
  * ── Which primitive for what (child screens; tokens in lib/theme.ts) ───────
@@ -638,7 +638,7 @@ const deepStyles = StyleSheet.create({
 
 /* ── Illustration rules (home, 2026-09-25; apply the same way elsewhere) ────
  *
- *  Source   Characters come only from pixel-wizards-charachters, drawn by
+ *  Source   Characters come only from actorpals, drawn by
  *           CharacterArt as static poses (mobile has no animated rig). Room
  *           hosts follow web's kit.tsx MODULE mapping exactly; چرخی (charkhi)
  *           is the journey companion and سیمرغ the app's guide. No stock art,

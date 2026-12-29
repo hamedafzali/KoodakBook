@@ -467,7 +467,7 @@ export default function ChildHomePage() {
               className="bg-white rounded-2xl shadow-card p-6 flex flex-col items-center gap-3" aria-label={`بازی با ${c.name}`}>
               {/* EMOJI-CONTENT: avatar placeholder standing in for a child's own photo —
                   this is a portrait slot, not an affordance. Wants real art from
-                  pixel-wizards-charachters. */}
+                  actorpals. */}
               <div className="w-20 h-20 rounded-full flex items-center justify-center overflow-hidden text-4xl"
                 style={{ background: 'var(--ramp-brand-soft)' }}>
                 {mediaUrl(c.avatar_url) ? <img src={mediaUrl(c.avatar_url)!} alt="" className="w-full h-full object-cover" /> : '🧒'}

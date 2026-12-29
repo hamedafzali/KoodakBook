@@ -1,8 +1,8 @@
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 
 /* The app's mood vocabulary — one entry per emotion the rig actually ships.
  *
- * `pixel-wizards-charachters` has carried twelve emotions since 1.0 (see
+ * `actorpals` carries twelve emotions (see
  * EMOTIONS / EMOTION_LABELS in the package). The app exposed three of them
  * through Mascot and five through CharacterAvatar, so nine rigged expressions
  * were unreachable from any screen. This module is the single vocabulary both

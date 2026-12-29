@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-import type { EmotionName } from 'pixel-wizards-charachters'
+import type { EmotionName } from 'actorpals'
 import { HostAvatar } from '@/components/Clay'
 import { Icon } from '@/components/Icon'
 import { goBack } from '@/lib/navigation'
