@@ -28,7 +28,7 @@ codebase was shaped for that:
 
 - `lib/recognition.ts` is not precedent. It uses the Web Speech API, which
   returns a transcript and retains no audio.
-- **`/api/uploads` could not be reused.** It writes into `UPLOADS_DIR`, which
+- **The admin upload route could not be reused.** It writes into `UPLOADS_DIR`, which
   `index.ts` serves with `express.static` at `immutable, max-age=30d`, and which
   `nginx` in `docker-compose.prod.yml` mounts read-only and serves too. That is
   correct for story art and TTS clips, which are identical for every family. It

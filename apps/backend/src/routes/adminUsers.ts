@@ -1,8 +1,10 @@
-import { Router } from 'express'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { query, queryOne } from '../lib/db'
 import { requireAdmin, requirePermission } from '../middleware/admin'
+import { hasPermission, isAdminUser, isOwner } from '../lib/permissions'
+import { tempPassword } from '../lib/tempPassword'
 import { logAudit } from '../lib/audit'
 import { asyncHandler } from '../lib/asyncHandler'
 
@@ -11,6 +13,16 @@ const router = Router()
 // Families exclude admin accounts (the owner + anyone holding a role).
 const NOT_ADMIN = `u.email <> $5 and not exists (select 1 from user_roles ur where ur.user_id = u.id)`
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@koodakbook.com'
+
+/** These routes are for families. Without this, support staff (who may reset a
+ *  parent's password) could reset an administrator's and take over the panel.
+ *  The owner's account is out of reach here; other admins need admin.manage. */
+async function mayManageAccount(res: Response, target: { id: string; email: string }): Promise<boolean> {
+  if (isOwner(target.email)) return isOwner(res.locals.adminEmail)
+  if (!(await isAdminUser(target.id, target.email))) return true
+  return hasPermission(res.locals.adminPermissions, 'admin.manage')
+}
+const ADMIN_TARGET = 'این حساب مدیر است و از اینجا قابل تغییر نیست'
 
 // ── List parents (search + paginate) ─────────────────────
 router.get('/users', requireAdmin, requirePermission('users.read'), async (req, res) => {
@@ -127,8 +139,11 @@ router.patch('/users/:id/plan', requireAdmin, requirePermission('users.plan'), a
 router.post('/users/:id/reset-password', requireAdmin, requirePermission('users.reset_password'), asyncHandler(async (req, res) => {
   const user = await queryOne<{ email: string }>('select email from users where id = $1', [req.params.id])
   if (!user) { res.status(404).json({ data: null, error: 'User not found' }); return }
-  // Generate a readable temp password; admin hands it to the parent, who changes it.
-  const temp = 'kb-' + Math.random().toString(36).slice(2, 8) + Math.floor(Math.random() * 90 + 10)
+  if (!(await mayManageAccount(res, { id: String(req.params.id), email: user.email }))) {
+    res.status(403).json({ data: null, error: ADMIN_TARGET }); return
+  }
+  // The admin hands it to the parent, who changes it.
+  const temp = tempPassword()
   const hash = await bcrypt.hash(temp, 12)
   await query('update users set password_hash = $1 where id = $2', [hash, req.params.id])
   await logAudit(res.locals.adminEmail, 'user.reset_password', 'user', String(req.params.id), { email: user.email })
@@ -140,8 +155,11 @@ router.delete('/users/:id', requireAdmin, requirePermission('users.delete'), asy
   const user = await queryOne<{ email: string }>('select email from users where id = $1', [req.params.id])
   if (!user) { res.status(404).json({ data: null, error: 'User not found' }); return }
   // Never let an admin delete the admin account out from under itself.
-  if (user.email === (process.env.ADMIN_EMAIL ?? '')) {
+  if (isOwner(user.email)) {
     res.status(400).json({ data: null, error: 'Cannot delete the admin account' }); return
+  }
+  if (!(await mayManageAccount(res, { id: String(req.params.id), email: user.email }))) {
+    res.status(403).json({ data: null, error: ADMIN_TARGET }); return
   }
   await query('delete from users where id = $1', [req.params.id])
   await logAudit(res.locals.adminEmail, 'user.delete', 'user', String(req.params.id), { email: user.email })
@@ -153,6 +171,9 @@ router.post('/users/:id/suspend', requireAdmin, requirePermission('users.suspend
   const u = await queryOne<{ email: string }>('select email from users where id = $1', [req.params.id])
   if (!u) { res.status(404).json({ data: null, error: 'User not found' }); return }
   if (u.email === ADMIN_EMAIL) { res.status(400).json({ data: null, error: 'Cannot suspend the admin account' }); return }
+  if (!(await mayManageAccount(res, { id: String(req.params.id), email: u.email }))) {
+    res.status(403).json({ data: null, error: ADMIN_TARGET }); return
+  }
   await query('update users set status = $1 where id = $2', ['suspended', req.params.id])
   await logAudit(res.locals.adminEmail, 'user.suspend', 'user', String(req.params.id), { email: u.email })
   res.json({ data: { ok: true }, error: null })

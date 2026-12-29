@@ -11,10 +11,10 @@ import { asyncHandler } from '../lib/asyncHandler'
 
 /* ── Read-aloud recordings ───────────────────────────────────────────────────
  *
- * This route deliberately does NOT reuse /api/uploads, and that is the whole
- * point of it existing separately.
+ * This route deliberately does NOT write into UPLOADS_DIR like other uploads,
+ * and that is the whole point of it existing separately.
  *
- * /api/uploads writes into UPLOADS_DIR, which index.ts serves with
+ * index.ts serves UPLOADS_DIR with
  * `express.static` — no auth, `immutable, max-age=30d`. That is correct for
  * story art and TTS clips, which are the same for every family. Putting a
  * child's voice there would publish it: a permanent unauthenticated URL, cached

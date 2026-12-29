@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
+import { tempPassword } from '../lib/tempPassword'
 import { query, queryOne } from '../lib/db'
 import { requireAdmin, requirePermission } from '../middleware/admin'
 import { logAudit } from '../lib/audit'
@@ -56,7 +57,7 @@ router.post('/admins', requireAdmin, requirePermission('admin.manage'), async (r
   let user = await queryOne<{ id: string }>('select id from users where email = $1', [email])
   let temp: string | null = null
   if (!user) {
-    temp = 'kb-' + Math.random().toString(36).slice(2, 8) + Math.floor(Math.random() * 90 + 10)
+    temp = tempPassword()
     const hash = await bcrypt.hash(temp, 12)
     user = (await query<{ id: string }>('insert into users (email, password_hash) values ($1,$2) returning id', [email, hash]))[0]
   }

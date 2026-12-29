@@ -2,32 +2,36 @@ import { Router } from 'express'
 import multer from 'multer'
 import path from 'path'
 import fs from 'fs'
+import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { query, queryOne } from '../lib/db'
-import { requireAdmin } from '../middleware/admin'
+import { requireAdmin, requirePermission } from '../middleware/admin'
 import { upsertTranslations, deleteEntityTranslations } from '../lib/translations'
 import { WORD_CATEGORIES, ANIMATION_TEMPLATES, validateAnimationParams } from '@koodakbook/shared'
 import { asyncHandler } from '../lib/asyncHandler'
+import { UPLOAD_TYPES, uploadExtension } from '../lib/uploadFile'
 
 const router = Router()
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? './uploads'
 
-for (const dir of ['audio', 'images', 'pdfs']) {
+for (const dir of UPLOAD_TYPES) {
   fs.mkdirSync(path.join(UPLOADS_DIR, dir), { recursive: true })
 }
 
 const storage = multer.diskStorage({
-  destination: (req, _file, cb) => {
-    const type = (req.params.type ?? 'images') as string
-    const allowed = ['audio', 'images', 'pdfs']
-    cb(null, path.join(UPLOADS_DIR, allowed.includes(type) ? type : 'images'))
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname)
-    cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`)
+  destination: (req, _file, cb) => { cb(null, path.join(UPLOADS_DIR, String(req.params.type))) },
+  filename: (req, file, cb) => {
+    cb(null, `${Date.now()}-${randomUUID()}${uploadExtension(String(req.params.type), file.originalname, file.mimetype)}`)
   },
 })
-const upload = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } })
+const upload = multer({
+  storage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+  // Runs before the two above, so they only ever see an allowed type and file.
+  fileFilter: (req, file, cb) => {
+    cb(null, uploadExtension(String(req.params.type), file.originalname, file.mimetype) !== null)
+  },
+})
 
 // Dual-write the language-agnostic translations alongside the legacy columns
 // (Phase 2 of the i18n cutover — see docs/i18n-plan.md).
@@ -56,8 +60,8 @@ router.get('/me', requireAdmin, (_req, res) => {
 
 // ── File upload ───────────────────────────────────────────
 
-router.post('/upload/:type', requireAdmin, upload.single('file'), (req, res) => {
-  if (!req.file) { res.status(400).json({ data: null, error: 'No file uploaded' }); return }
+router.post('/upload/:type', requireAdmin, requirePermission('content.edit'), upload.single('file'), (req, res) => {
+  if (!req.file) { res.status(400).json({ data: null, error: 'فایلی دریافت نشد یا فرمت آن مجاز نیست' }); return }
   res.json({ data: { url: `/uploads/${req.params.type}/${req.file.filename}` }, error: null })
 })
 
@@ -86,12 +90,12 @@ function animationError(data: { animation_template?: string | null; animation_pa
   return v.ok ? null : v.errors.join('; ')
 }
 
-router.get('/words', requireAdmin, async (_req, res) => {
+router.get('/words', requireAdmin, requirePermission('content.read'), async (_req, res) => {
   const rows = await query('select * from words order by category, persian')
   res.json({ data: rows, error: null })
 })
 
-router.post('/words', requireAdmin, async (req, res) => {
+router.post('/words', requireAdmin, requirePermission('content.edit'), async (req, res) => {
   const p = wordSchema.safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const animErr = animationError(p.data)
@@ -106,7 +110,7 @@ router.post('/words', requireAdmin, async (req, res) => {
   res.status(201).json({ data: row, error: null })
 })
 
-router.patch('/words/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.patch('/words/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const p = wordSchema.partial().safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const animErr = animationError(p.data)
@@ -121,9 +125,11 @@ router.patch('/words/:id', requireAdmin, asyncHandler(async (req, res) => {
   res.json({ data: row, error: null })
 }))
 
-router.delete('/words/:id', requireAdmin, asyncHandler(async (req, res) => {
-  await deleteEntityTranslations('word', String(req.params.id))
+router.delete('/words/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
+  // The word first: if something still uses it the delete fails, and it must
+  // not be left behind without its text.
   await query('delete from words where id = $1', [req.params.id])
+  await deleteEntityTranslations('word', String(req.params.id))
   res.json({ data: { ok: true }, error: null })
 }))
 
@@ -139,12 +145,12 @@ const storySchema = z.object({
   audio_url: z.string().nullable().optional(),
 })
 
-router.get('/stories', requireAdmin, async (_req, res) => {
+router.get('/stories', requireAdmin, requirePermission('content.read'), async (_req, res) => {
   const rows = await query('select * from stories order by stage, created_at')
   res.json({ data: rows, error: null })
 })
 
-router.post('/stories', requireAdmin, async (req, res) => {
+router.post('/stories', requireAdmin, requirePermission('content.edit'), async (req, res) => {
   const p = storySchema.safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const { title_persian, title_english, stage, age_min, age_max, cover_url, audio_url } = p.data
@@ -166,7 +172,7 @@ router.post('/stories', requireAdmin, async (req, res) => {
   }).catch(err => console.error('[post-drafts] createDraft failed:', err))
 })
 
-router.patch('/stories/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.patch('/stories/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const p = storySchema.partial().safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const fields = Object.entries(p.data).filter(([, v]) => v !== undefined)
@@ -178,7 +184,7 @@ router.patch('/stories/:id', requireAdmin, asyncHandler(async (req, res) => {
   res.json({ data: row, error: null })
 }))
 
-router.delete('/stories/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.delete('/stories/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   // Story delete cascades to story_pages in the DB; clear translations for both
   // the story and its pages first (translations use a loose FK, no cascade).
   await query(
@@ -201,12 +207,12 @@ const pageSchema = z.object({
   audio_url: z.string().nullable().optional(),
 })
 
-router.get('/stories/:story_id/pages', requireAdmin, asyncHandler(async (req, res) => {
+router.get('/stories/:story_id/pages', requireAdmin, requirePermission('content.read'), asyncHandler(async (req, res) => {
   const rows = await query('select * from story_pages where story_id = $1 order by page_number', [req.params.story_id])
   res.json({ data: rows, error: null })
 }))
 
-router.post('/stories/:story_id/pages', requireAdmin, asyncHandler(async (req, res) => {
+router.post('/stories/:story_id/pages', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const p = pageSchema.safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const { page_number, text_persian, text_english, image_url, audio_url } = p.data
@@ -218,7 +224,7 @@ router.post('/stories/:story_id/pages', requireAdmin, asyncHandler(async (req, r
   res.status(201).json({ data: row, error: null })
 }))
 
-router.patch('/stories/:story_id/pages/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.patch('/stories/:story_id/pages/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const p = pageSchema.partial().safeParse(req.body)
   if (!p.success) { res.status(400).json({ data: null, error: p.error.message }); return }
   const fields = Object.entries(p.data).filter(([, v]) => v !== undefined)
@@ -230,7 +236,7 @@ router.patch('/stories/:story_id/pages/:id', requireAdmin, asyncHandler(async (r
   res.json({ data: row, error: null })
 }))
 
-router.delete('/stories/:story_id/pages/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.delete('/stories/:story_id/pages/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   await deleteEntityTranslations('story_page', String(req.params.id))
   await query('delete from story_pages where id = $1 and story_id = $2', [req.params.id, req.params.story_id])
   res.json({ data: { ok: true }, error: null })
@@ -238,12 +244,12 @@ router.delete('/stories/:story_id/pages/:id', requireAdmin, asyncHandler(async (
 
 // ── Lesson items ─────────────────────────────────────────
 
-router.get('/lessons', requireAdmin, async (_req, res) => {
+router.get('/lessons', requireAdmin, requirePermission('content.read'), async (_req, res) => {
   const rows = await query('select * from lessons order by stage, order_index')
   res.json({ data: rows, error: null })
 })
 
-router.get('/lessons/:lesson_id/items', requireAdmin, asyncHandler(async (req, res) => {
+router.get('/lessons/:lesson_id/items', requireAdmin, requirePermission('content.read'), asyncHandler(async (req, res) => {
   const rows = await query(
     `select li.*, row_to_json(w.*) as word, row_to_json(l.*) as letter
      from lesson_items li
@@ -256,7 +262,7 @@ router.get('/lessons/:lesson_id/items', requireAdmin, asyncHandler(async (req, r
   res.json({ data: rows, error: null })
 }))
 
-router.post('/lessons/:lesson_id/items', requireAdmin, asyncHandler(async (req, res) => {
+router.post('/lessons/:lesson_id/items', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const { word_id, letter_id } = req.body
   if (!word_id && !letter_id) { res.status(400).json({ data: null, error: 'word_id or letter_id required' }); return }
 
@@ -274,12 +280,12 @@ router.post('/lessons/:lesson_id/items', requireAdmin, asyncHandler(async (req, 
   res.status(201).json({ data: row, error: null })
 }))
 
-router.delete('/lessons/:lesson_id/items/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.delete('/lessons/:lesson_id/items/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   await query('delete from lesson_items where id = $1 and lesson_id = $2', [req.params.id, req.params.lesson_id])
   res.json({ data: { ok: true }, error: null })
 }))
 
-router.patch('/lessons/:lesson_id/items/reorder', requireAdmin, asyncHandler(async (req, res) => {
+router.patch('/lessons/:lesson_id/items/reorder', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const { order }: { order: { id: string; order_index: number }[] } = req.body
   if (!Array.isArray(order)) { res.status(400).json({ data: null, error: 'order array required' }); return }
 
@@ -293,7 +299,7 @@ router.patch('/lessons/:lesson_id/items/reorder', requireAdmin, asyncHandler(asy
 
 // ── Letters audio ─────────────────────────────────────────
 
-router.patch('/letters/:id', requireAdmin, asyncHandler(async (req, res) => {
+router.patch('/letters/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   const { audio_url, example_word_id, tts_text } = req.body
   // tts_text is only applied when the key is present in the body (undefined =
   // untouched; '' or null clears it back to the plain letter name).
@@ -333,7 +339,7 @@ router.get('/stats', requireAdmin, async (_req, res) => {
 // Derived from existing tables (no event pipeline). Aggregates the cohort so a
 // 10-family beta produces real signal: activation (NSM proxy), weekly retention,
 // engagement, and literacy gain from placement_history snapshots.
-router.get('/pilot-metrics', requireAdmin, async (_req, res) => {
+router.get('/pilot-metrics', requireAdmin, requirePermission('analytics.view'), async (_req, res) => {
   const DAY = 86_400_000
   const now = Date.now()
 
@@ -453,7 +459,7 @@ router.get('/pilot-metrics', requireAdmin, async (_req, res) => {
 // ── Weekly digest ────────────────────────────────────────
 // Trigger the weekly parent digest on demand. Schedule it (e.g. weekly cron)
 // to hit this endpoint, or run apps/backend/src/scripts/sendDigests.ts directly.
-router.post('/digest/run', requireAdmin, async (_req, res) => {
+router.post('/digest/run', requireAdmin, requirePermission('admin.manage'), async (_req, res) => {
   const { runWeeklyDigest } = await import('../lib/digest')
   const result = await runWeeklyDigest()
   res.json({ data: result, error: null })
@@ -464,7 +470,7 @@ router.post('/digest/run', requireAdmin, async (_req, res) => {
 // post_drafts for approval, never posts). Schedule it (e.g. daily cron) to
 // hit this endpoint, or run apps/backend/src/scripts/generatePostDrafts.ts
 // directly. See lib/postDraftGenerator.ts.
-router.post('/post-drafts/generate', requireAdmin, async (_req, res) => {
+router.post('/post-drafts/generate', requireAdmin, requirePermission('content.edit'), async (_req, res) => {
   const { runScheduledPostDrafts } = await import('../lib/postDraftGenerator')
   const result = await runScheduledPostDrafts()
   res.json({ data: result, error: null })

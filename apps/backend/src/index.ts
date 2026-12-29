@@ -17,7 +17,6 @@ import progressRouter from './routes/progress'
 import badgesRouter   from './routes/badges'
 import dashboardRouter from './routes/dashboard'
 import placementRouter from './routes/placement'
-import uploadsRouter  from './routes/uploads'
 import adminRouter    from './routes/admin'
 import adminUsersRouter from './routes/adminUsers'
 import adminTeamRouter from './routes/adminTeam'
@@ -110,7 +109,6 @@ app.use('/api/progress',  progressRouter)
 app.use('/api/badges',    badgesRouter)
 app.use('/api/dashboard', dashboardRouter)
 app.use('/api/placement', placementRouter)
-app.use('/api/uploads',   uploadsRouter)
 app.use('/api/admin',     adminRouter)
 app.use('/api/admin',     adminUsersRouter)
 app.use('/api/admin',     adminTeamRouter)
