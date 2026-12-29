@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { queryOne } from '../lib/db'
-import { requireAuth } from '../middleware/auth'
+import { requireAuth, requireParent } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { getStripe, getPremiumPriceId, isBillingConfigured } from '../lib/billing'
 
@@ -30,7 +30,7 @@ router.get('/status', (_req, res) => {
 // required upfront (path-and-plans recommendation). Returns a Stripe-hosted
 // URL; the frontend just redirects to it — no card details ever touch this
 // server, which is the whole point of Stripe Checkout over a custom form.
-router.post('/checkout', requireAuth, asyncHandler(async (req, res) => {
+router.post('/checkout', requireAuth, requireParent, asyncHandler(async (req, res) => {
   if (!isBillingConfigured()) { notConfigured(res); return }
 
   const user = await queryOne<{ id: string; email: string; stripe_customer_id: string | null }>(
@@ -62,7 +62,7 @@ router.post('/checkout', requireAuth, asyncHandler(async (req, res) => {
 // (cancel, update card, view invoices). A subscriber must be able to cancel
 // their own plan without emailing support; Stripe's portal is one API call
 // and covers that entirely.
-router.post('/portal', requireAuth, asyncHandler(async (req, res) => {
+router.post('/portal', requireAuth, requireParent, asyncHandler(async (req, res) => {
   if (!isBillingConfigured()) { notConfigured(res); return }
 
   const user = await queryOne<{ stripe_customer_id: string | null }>(

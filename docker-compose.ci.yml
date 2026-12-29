@@ -30,6 +30,8 @@ services:
       DATABASE_URL: postgres://koodakbook:ci@db:5432/koodakbook
       JWT_SECRET: ci_secret_only_for_ephemeral_e2e_runs_change_me
       JWT_EXPIRES_IN: 30d
+      # Every test signs up its own family, all from one address.
+      SIGNUPS_PER_IP_PER_HOUR: 100000
       ADMIN_EMAIL: admin@test.local
       ADMIN_PASSWORD: test1234
       UPLOADS_DIR: /app/uploads

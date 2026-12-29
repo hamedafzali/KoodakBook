@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import { query, queryOne } from '../lib/db'
-import { requireAuth } from '../middleware/auth'
+import { randomInt } from 'crypto'
+import { requireAuth, requireParent } from '../middleware/auth'
 import { requireChildOwner } from '../middleware/childOwner'
 import { asyncHandler } from '../lib/asyncHandler'
+import { createLimiter } from '../lib/rateLimit'
 
 const router = Router()
 
@@ -10,13 +12,20 @@ const router = Router()
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 function randomCode(): string {
   let s = ''
-  for (let i = 0; i < 5; i++) s += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]
+  for (let i = 0; i < 5; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]
   return `KB-${s}`
 }
 
+// Making a friend connects a child to another family, so everything except
+// reading the accepted list is the parent's (requireParent): a kid-login
+// session, which only takes a username, must not be able to do it.
+//
+// A code is also a lookup of a child by name, so guessing codes is limited.
+const requestsPerAccount = createLimiter({ limit: 20, windowMs: 60 * 60_000 })
+
 // ── GET /api/friends/code/:child_id ──────────────────────────────────────
 // This child's shareable friend code (generated + stored on first request).
-router.get('/code/:child_id', requireAuth, requireChildOwner, async (req, res) => {
+router.get('/code/:child_id', requireAuth, requireParent, requireChildOwner, async (req, res) => {
   const { child_id } = req.params
   const row = await queryOne<{ friend_code: string | null }>(
     'select friend_code from children where id = $1', [child_id])
@@ -38,11 +47,14 @@ router.get('/code/:child_id', requireAuth, requireChildOwner, async (req, res) =
 // ── POST /api/friends/request ────────────────────────────────────────────
 // Send a friend request from my child to whoever owns `code`. If they already
 // requested us, this accepts it (mutual). Parent-authenticated + child-owned.
-router.post('/request', requireAuth, requireChildOwner, async (req, res) => {
+router.post('/request', requireAuth, requireParent, requireChildOwner, async (req, res) => {
   const myChildId = String(req.body?.child_id)
   const code = String(req.body?.code ?? '').trim().toUpperCase()
   if (!/^KB-[A-Z0-9]{5}$/.test(code)) {
     res.status(400).json({ data: null, error: 'کد دوستی درست نیست' }); return
+  }
+  if (!requestsPerAccount.take(res.locals.userId)) {
+    res.status(429).json({ data: null, error: 'کدهای زیادی را امتحان کردید. یک ساعت دیگر دوباره امتحان کنید' }); return
   }
 
   const friend = await queryOne<{ id: string; name: string }>(
@@ -81,7 +93,7 @@ router.post('/request', requireAuth, requireChildOwner, async (req, res) => {
 
 // ── GET /api/friends/requests ────────────────────────────────────────────
 // Incoming pending requests addressed to any of this parent's children.
-router.get('/requests', requireAuth, async (_req, res) => {
+router.get('/requests', requireAuth, requireParent, async (_req, res) => {
   const rows = await query(
     `select f.id, f.created_at,
             rc.name as requester_name,
@@ -108,8 +120,8 @@ async function respond(res: import('express').Response, id: string, userId: stri
   res.json({ data: { ok: true }, error: null })
 }
 
-router.post('/requests/:id/accept', requireAuth, asyncHandler(async (req, res) => { await respond(res, String(req.params.id), String(res.locals.userId), 'accepted') }))
-router.post('/requests/:id/decline', requireAuth, asyncHandler(async (req, res) => { await respond(res, String(req.params.id), String(res.locals.userId), 'declined') }))
+router.post('/requests/:id/accept', requireAuth, requireParent, asyncHandler(async (req, res) => { await respond(res, String(req.params.id), String(res.locals.userId), 'accepted') }))
+router.post('/requests/:id/decline', requireAuth, requireParent, asyncHandler(async (req, res) => { await respond(res, String(req.params.id), String(res.locals.userId), 'declined') }))
 
 // ── GET /api/friends/of/:child_id ────────────────────────────────────────
 // Accepted friends of this child.

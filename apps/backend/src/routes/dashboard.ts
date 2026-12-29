@@ -3,6 +3,7 @@ import { query, queryOne } from '../lib/db'
 import { requireAuth } from '../middleware/auth'
 import { requireChildOwner } from '../middleware/childOwner'
 import { computeStreak } from '../lib/streak'
+import { childView } from '../lib/childView'
 import { isRewardEligible, rewardExpiresAt, REWARD_PLAN_KEY, REWARD_DURATION_DAYS } from '../lib/engagementReward'
 
 const router = Router()
@@ -129,7 +130,7 @@ router.get('/:child_id', requireAuth, requireChildOwner, async (req, res) => {
 
   res.json({
     data: {
-      child,
+      child: childView(child, res.locals.scope),
       streak_days,
       words_learned,
       stories_completed,

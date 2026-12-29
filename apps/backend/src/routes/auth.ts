@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { query, queryOne } from '../lib/db'
 import { signParentToken, signChildToken } from '../lib/jwt'
 import { clientIp } from '../lib/clientIp'
+import { createLimiter } from '../lib/rateLimit'
+import { takeAttempt, clearAttempts } from '../lib/attemptLock'
 import { requireAuth, requireParent } from '../middleware/auth'
 
 const router = Router()
@@ -14,19 +16,36 @@ const authSchema = z.object({
   password: z.string().min(6),
 })
 
+// ── Limits on guessing passwords and mass signups ────────────
+// Generous on purpose: many families can share one address (mobile networks,
+// a school), and a parent mistypes. An address gets a few tries at one account
+// and more across accounts; an account also has a ceiling across addresses.
+const MINUTE = 60_000
+const TOO_MANY = 'تعداد تلاش‌ها زیاد شد. چند دقیقه‌ی دیگر دوباره امتحان کنید'
+const loginPerAccountAndIp = createLimiter({ limit: 10, windowMs: 15 * MINUTE })
+const loginPerIp = createLimiter({ limit: 60, windowMs: 15 * MINUTE })
+const loginPerAccount = createLimiter({ limit: 100, windowMs: 60 * MINUTE })
+// The end-to-end suite creates a family per test from one address, so it raises this.
+const signupPerIp = createLimiter({ limit: Number(process.env.SIGNUPS_PER_IP_PER_HOUR) || 30, windowMs: 60 * MINUTE })
+const pinResetPerAccount = createLimiter({ limit: 10, windowMs: 15 * MINUTE })
+
 router.post('/signup', async (req, res) => {
   const parsed = authSchema.safeParse(req.body)
   if (!parsed.success) { res.status(400).json({ data: null, error: 'Invalid email or password' }); return }
+  if (!signupPerIp.take(clientIp(req))) { res.status(429).json({ data: null, error: TOO_MANY }); return }
 
   const { email, password } = parsed.data
   const existing = await queryOne('select id from users where email = $1', [email])
   if (existing) { res.status(409).json({ data: null, error: 'Email already registered' }); return }
 
   const password_hash = await bcrypt.hash(password, 12)
+  // Two taps on "sign up" both pass the check above; the second insert finds
+  // the row and is answered like any taken address.
   const [user] = await query<{ id: string }>(
-    'insert into users (email, password_hash) values ($1, $2) returning id',
+    'insert into users (email, password_hash) values ($1, $2) on conflict (email) do nothing returning id',
     [email, password_hash]
   )
+  if (!user) { res.status(409).json({ data: null, error: 'Email already registered' }); return }
 
   const token = signParentToken(user.id)
   res.status(201).json({ data: { token, user_id: user.id }, error: null })
@@ -51,15 +70,7 @@ router.post('/signup', async (req, res) => {
 // req.ip is nginx's address for every request, so a req.ip bucket would be
 // global — one caller could lock out all child logins, and per-attacker
 // name-enumeration throttling would be absent. See lib/clientIp.
-const kidAttempts = new Map<string, number[]>()
-function kidAllowed(ip: string): boolean {
-  const now = Date.now()
-  const hits = (kidAttempts.get(ip) ?? []).filter(t => now - t < 60_000)
-  hits.push(now)
-  kidAttempts.set(ip, hits)
-  if (kidAttempts.size > 5000) kidAttempts.clear()
-  return hits.length <= 10
-}
+const kidLoginPerIp = createLimiter({ limit: 10, windowMs: MINUTE })
 
 // mig 059: if the parent has set a picture password (children.picture_password),
 // a username match alone is no longer enough — this responds with
@@ -67,7 +78,7 @@ function kidAllowed(ip: string): boolean {
 // /child-login/verify-picture. A child with none set logs straight in, same
 // as before (so families that skip setup keep the original one-tap flow).
 router.post('/child-login', async (req, res) => {
-  if (!kidAllowed(clientIp(req))) {
+  if (!kidLoginPerIp.take(clientIp(req))) {
     res.status(429).json({ data: null, error: 'کمی صبر کن و دوباره امتحان کن' }); return
   }
   const username = String(req.body?.username ?? '').trim().toLowerCase()
@@ -87,8 +98,6 @@ router.post('/child-login', async (req, res) => {
 })
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const PICTURE_LOCK_THRESHOLD = 5
-const PICTURE_LOCK_MINUTES = 15
 
 function hashDeviceToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex')
@@ -105,7 +114,7 @@ const verifyPictureSchema = z.object({
   device_token: z.string().min(32).optional(),
 })
 router.post('/child-login/verify-picture', async (req, res) => {
-  if (!kidAllowed(clientIp(req))) {
+  if (!kidLoginPerIp.take(clientIp(req))) {
     res.status(429).json({ data: null, error: 'کمی صبر کن و دوباره امتحان کن' }); return
   }
   const parsed = verifyPictureSchema.safeParse(req.body)
@@ -114,28 +123,22 @@ router.post('/child-login/verify-picture', async (req, res) => {
 
   const child = await queryOne<{
     id: string; name: string; parent_id: string; picture_password: string[] | null
-    picture_failed_attempts: number; picture_locked_until: string | null
   }>(
-    'select id, name, parent_id, picture_password, picture_failed_attempts, picture_locked_until from children where id = $1',
+    'select id, name, parent_id, picture_password from children where id = $1',
     [child_id]
   )
   if (!child?.picture_password) { res.status(404).json({ data: null, error: 'Not found' }); return }
 
-  if (child.picture_locked_until && new Date(child.picture_locked_until) > new Date()) {
-    res.json({ data: { ok: false, locked: true }, error: null }); return
-  }
+  const attempt = await takeAttempt('picture', child_id)
+  if (attempt === 'refused') { res.json({ data: { ok: false, locked: true }, error: null }); return }
 
   const matches = child.picture_password.length === slugs.length
     && child.picture_password.every((s, i) => s === slugs[i])
   if (!matches) {
-    const attempts = child.picture_failed_attempts + 1
-    const lock = attempts >= PICTURE_LOCK_THRESHOLD
-    await query('update children set picture_failed_attempts = $1, picture_locked_until = $2 where id = $3',
-      [lock ? 0 : attempts, lock ? new Date(Date.now() + PICTURE_LOCK_MINUTES * 60_000) : null, child_id])
-    res.json({ data: { ok: false, locked: lock }, error: null })
+    res.json({ data: { ok: false, locked: attempt === 'last' }, error: null })
     return
   }
-  await query('update children set picture_failed_attempts = 0, picture_locked_until = null where id = $1', [child_id])
+  await clearAttempts('picture', child_id)
 
   if (device_token) {
     const bound = await queryOne(
@@ -164,7 +167,7 @@ const bindDeviceSchema = z.object({
   pin: z.string().regex(/^\d{4}$/),
 })
 router.post('/child-login/bind-device', async (req, res) => {
-  if (!kidAllowed(clientIp(req))) {
+  if (!kidLoginPerIp.take(clientIp(req))) {
     res.status(429).json({ data: null, error: 'کمی صبر کن و دوباره امتحان کن' }); return
   }
   const parsed = bindDeviceSchema.safeParse(req.body)
@@ -175,23 +178,18 @@ router.post('/child-login/bind-device', async (req, res) => {
     'select id, name, parent_id from children where id = $1', [child_id])
   if (!child) { res.status(404).json({ data: null, error: 'Not found' }); return }
 
-  const user = await queryOne<{ parent_pin_hash: string | null; pin_failed_attempts: number; pin_locked_until: string | null }>(
-    'select parent_pin_hash, pin_failed_attempts, pin_locked_until from users where id = $1', [child.parent_id])
+  const user = await queryOne<{ parent_pin_hash: string | null }>(
+    'select parent_pin_hash from users where id = $1', [child.parent_id])
   if (!user?.parent_pin_hash) { res.status(400).json({ data: null, error: 'No PIN set' }); return }
 
-  if (user.pin_locked_until && new Date(user.pin_locked_until) > new Date()) {
-    res.json({ data: { ok: false, locked: true }, error: null }); return
-  }
+  const attempt = await takeAttempt('pin', child.parent_id)
+  if (attempt === 'refused') { res.json({ data: { ok: false, locked: true }, error: null }); return }
 
   if (!(await bcrypt.compare(pin, user.parent_pin_hash))) {
-    const attempts = user.pin_failed_attempts + 1
-    const lock = attempts >= LOCK_THRESHOLD
-    await query('update users set pin_failed_attempts = $1, pin_locked_until = $2 where id = $3',
-      [lock ? 0 : attempts, lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null, child.parent_id])
-    res.json({ data: { ok: false, locked: lock }, error: null })
+    res.json({ data: { ok: false, locked: attempt === 'last' }, error: null })
     return
   }
-  await query('update users set pin_failed_attempts = 0, pin_locked_until = null where id = $1', [child.parent_id])
+  await clearAttempts('pin', child.parent_id)
 
   const rawDeviceToken = crypto.randomBytes(32).toString('hex')
   await query('insert into device_tokens (child_id, token_hash) values ($1, $2)',
@@ -206,6 +204,13 @@ router.post('/login', async (req, res) => {
   if (!parsed.success) { res.status(400).json({ data: null, error: 'Invalid email or password' }); return }
 
   const { email, password } = parsed.data
+  const ip = clientIp(req)
+  const account = email.toLowerCase()
+  // Counted before the password is checked, so parallel guesses can't slip
+  // through together; a right password gives the tries back below.
+  if (!loginPerIp.take(ip) || !loginPerAccountAndIp.take(`${ip} ${account}`) || !loginPerAccount.take(account)) {
+    res.status(429).json({ data: null, error: TOO_MANY }); return
+  }
   const user = await queryOne<{ id: string; password_hash: string; status: string }>(
     'select id, password_hash, status from users where email = $1',
     [email]
@@ -219,6 +224,9 @@ router.post('/login', async (req, res) => {
     res.status(401).json({ data: null, error: 'Invalid email or password' })
     return
   }
+  loginPerIp.refund(ip)
+  loginPerAccount.refund(account)
+  loginPerAccountAndIp.reset(`${ip} ${account}`)
 
   const token = signParentToken(user.id)
   res.json({ data: { token, user_id: user.id }, error: null })
@@ -238,6 +246,9 @@ router.get('/me', requireAuth, async (_req, res) => {
   )
   if (!user) { res.status(404).json({ data: null, error: 'Not found' }); return }
   const { parent_pin_hash, ...rest } = user
+  // A kid-login session gets the account's plan, never whose account it is.
+  // Empty rather than absent: installed apps print this field as it comes.
+  if (res.locals.scope === 'child') rest.email = ''
   res.json({ data: { ...rest, has_pin: !!parent_pin_hash }, error: null })
 })
 
@@ -246,8 +257,6 @@ router.get('/me', requireAuth, async (_req, res) => {
 // wrong-password use 422/200(ok:false), never 401, so they don't trip the
 // client's "session revoked → log out" handler (which is 401-only).
 const pinSchema = z.object({ pin: z.string().regex(/^\d{4}$/) })
-const LOCK_THRESHOLD = 5
-const LOCK_MINUTES = 15
 
 // First-run set. Refuses if a PIN already exists (use reset to change).
 // requireParent: a kid-login session proves nothing about identity — it must
@@ -277,24 +286,18 @@ router.post('/pin/verify', requireAuth, async (req, res) => {
   const parsed = pinSchema.safeParse(req.body)
   if (!parsed.success) { res.status(400).json({ data: null, error: 'PIN must be 4 digits' }); return }
 
-  const user = await queryOne<{ parent_pin_hash: string | null; pin_failed_attempts: number; pin_locked_until: string | null }>(
-    'select parent_pin_hash, pin_failed_attempts, pin_locked_until from users where id = $1', [res.locals.userId])
+  const user = await queryOne<{ parent_pin_hash: string | null }>(
+    'select parent_pin_hash from users where id = $1', [res.locals.userId])
   if (!user?.parent_pin_hash) { res.status(400).json({ data: null, error: 'No PIN set' }); return }
 
-  if (user.pin_locked_until && new Date(user.pin_locked_until) > new Date()) {
-    res.json({ data: { ok: false, locked: true }, error: null }); return
-  }
+  const attempt = await takeAttempt('pin', res.locals.userId)
+  if (attempt === 'refused') { res.json({ data: { ok: false, locked: true }, error: null }); return }
 
   if (await bcrypt.compare(parsed.data.pin, user.parent_pin_hash)) {
-    await query('update users set pin_failed_attempts = 0, pin_locked_until = null where id = $1', [res.locals.userId])
+    await clearAttempts('pin', res.locals.userId)
     res.json({ data: { ok: true }, error: null }); return
   }
-
-  const attempts = user.pin_failed_attempts + 1
-  const lock = attempts >= LOCK_THRESHOLD
-  await query('update users set pin_failed_attempts = $1, pin_locked_until = $2 where id = $3',
-    [lock ? 0 : attempts, lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null, res.locals.userId])
-  res.json({ data: { ok: false, locked: lock }, error: null })
+  res.json({ data: { ok: false, locked: attempt === 'last' }, error: null })
 })
 
 // Forgot PIN → clear it with the account password (a child can't bypass it).
@@ -306,6 +309,7 @@ const resetSchema = z.object({ password: z.string().min(6) })
 router.post('/pin/reset', requireAuth, requireParent, async (req, res) => {
   const parsed = resetSchema.safeParse(req.body)
   if (!parsed.success) { res.status(400).json({ data: null, error: 'Password required' }); return }
+  if (!pinResetPerAccount.take(res.locals.userId)) { res.status(429).json({ data: null, error: TOO_MANY }); return }
 
   const user = await queryOne<{ password_hash: string }>(
     'select password_hash from users where id = $1', [res.locals.userId])

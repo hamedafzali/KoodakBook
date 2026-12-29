@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { query, queryOne } from '../lib/db'
 import { requireAuth } from '../middleware/auth'
 import { requireChildOwner } from '../middleware/childOwner'
+import { childView } from '../lib/childView'
 import { promoteStrands } from '../lib/strands'
 import { isReprobeDue, nextEligibleAt, DEFAULT_REPROBE_CONFIG, type ReprobeConfig } from '../lib/reprobe'
 import { DEFAULT_PRIOR_K } from '../lib/gate'
@@ -258,7 +259,7 @@ router.post('/result', requireAuth, requireChildOwner, async (req, res) => {
     [child_id, level, JSON.stringify(strands)]
   )
 
-  res.json({ data: child, error: null })
+  res.json({ data: childView(child, res.locals.scope), error: null })
 })
 
 // ── GET /api/placement/:child_id ──────────────────────────

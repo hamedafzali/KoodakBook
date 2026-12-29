@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { query, queryOne } from '../lib/db'
 import { requireAuth, requireParent } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
+import { childView } from '../lib/childView'
 
 const router = Router()
 
@@ -25,15 +26,16 @@ function isUniqueViolation(err: unknown): boolean {
 
 // Left open to a kid-login session too: every child-mode screen calls this
 // to find its own profile among siblings (there's no other "who am I"
-// lookup for child mode). It only lists — creating or editing a profile
-// below is gated to requireParent.
+// lookup for child mode). It gets only that profile, without the login and
+// friend-code fields; creating or editing one below is gated to requireParent.
 router.get('/', requireAuth, async (_req, res) => {
   const userId = res.locals.userId
+  const scope = res.locals.scope
   const rows = await query(
-    'select * from children where parent_id = $1 order by created_at',
-    [userId]
+    `select * from children where parent_id = $1 and ($2::uuid is null or id = $2) order by created_at`,
+    [userId, scope === 'child' ? res.locals.childId : null]
   )
-  res.json({ data: rows, error: null })
+  res.json({ data: rows.map(row => childView(row, scope)), error: null })
 })
 
 // requireParent: creating a profile (and username, below) is account
