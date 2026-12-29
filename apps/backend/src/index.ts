@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import './lib/asyncErrors' // before any router: async errors reach errorHandler
 import express from 'express'
 import helmet from 'helmet'
 import http from 'http'

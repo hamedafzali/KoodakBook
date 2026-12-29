@@ -4,6 +4,11 @@ if (!process.env.DATABASE_URL) throw new Error('Missing DATABASE_URL')
 
 export const db = new Pool({ connectionString: process.env.DATABASE_URL })
 
+// An idle connection dropping (Postgres restarting, a network blip) is emitted
+// here. Unhandled, it is an uncaught exception that exits the process; the
+// pool replaces the connection by itself, so logging it is enough.
+db.on('error', (err) => { console.error('[db] idle connection lost:', err.message) })
+
 /**
  * Run `fn` inside a single transaction on a dedicated pooled client, so a
  * read-then-write sequence (e.g. SELECT ... FOR UPDATE → UPDATE) is atomic and
@@ -12,16 +17,24 @@ export const db = new Pool({ connectionString: process.env.DATABASE_URL })
  */
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect()
+  // The pool's own listener is off while a client is checked out, so a
+  // connection lost mid-transaction needs one here for the same reason.
+  let broken: Error | undefined
+  const onError = (err: Error) => { broken = err }
+  client.on('error', onError)
   try {
     await client.query('begin')
     const result = await fn(client)
     await client.query('commit')
     return result
   } catch (err) {
-    await client.query('rollback')
+    // A failed rollback must not hide the error that caused it; the client is
+    // unusable then, so it is dropped rather than returned to the pool.
+    await client.query('rollback').catch((e: Error) => { broken = e })
     throw err
   } finally {
-    client.release()
+    client.off('error', onError)
+    client.release(broken)
   }
 }
 
