@@ -4,6 +4,7 @@ import { query, queryOne } from '../lib/db'
 import { requireAuth, requireParent } from '../middleware/auth'
 import { asyncHandler } from '../lib/asyncHandler'
 import { childView } from '../lib/childView'
+import { currentPlanSql } from '../lib/accountPlan'
 
 const router = Router()
 
@@ -49,7 +50,7 @@ router.post('/', requireAuth, requireParent, asyncHandler(async (req, res) => {
   // the catalog value alone never stopped a second profile from being created.
   const limitRow = await queryOne<{ value: string }>(
     `select pf.value from users u
-       join plans p on p.key = u.plan
+       join plans p on p.key = ${currentPlanSql('u')}
        join plan_features pf on pf.plan_id = p.id and pf.feature_key = 'max_children'
       where u.id = $1`, [userId])
   const maxChildren = parseInt(limitRow?.value ?? '1', 10) || 1

@@ -112,9 +112,11 @@ export default function LessonPage() {
     playComplete()
   }, [completed])
 
-  async function handleItemInteraction(wordId: string) {
+  async function handleItemInteraction(wordId: string, result?: 'incorrect') {
     if (!childId) return
-    await api.post('/api/progress/word', { child_id: childId, word_id: wordId, status: 'practiced' })
+    await api.post('/api/progress/word', {
+      child_id: childId, word_id: wordId, status: 'practiced', ...(result ? { result } : {}),
+    })
   }
 
   async function saveLesson(score: number) {
@@ -347,6 +349,8 @@ export default function LessonPage() {
                   }
                 }}
                 onIncorrect={() => {
+                  // A miss has to be saved too, or the word never comes back for review.
+                  question.correctWord && handleItemInteraction(question.correctWord.id, 'incorrect')
                   setIncorrectCount(c => c + 1)
                   if (isLast) {
                     handleComplete(correctCount, correctCount + incorrectCount + 1)

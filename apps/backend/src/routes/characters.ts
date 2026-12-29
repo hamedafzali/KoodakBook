@@ -11,6 +11,7 @@ import { synthesizeWith, type AudioEngine } from '../lib/audio'
 import { getAiSettings, chatTurn, AiNotConfiguredError } from '../lib/ai'
 import { validReply } from '../lib/ai/chatGuard'
 import { asyncHandler } from '../lib/asyncHandler'
+import { currentPlanSql } from '../lib/accountPlan'
 
 const router = Router()
 const UPLOADS_DIR = process.env.UPLOADS_DIR ?? './uploads'
@@ -190,7 +191,7 @@ router.post('/:slug/chat', requireAuth, requireChildOwner, async (req, res) => {
   const DAILY_TURN_HARD_CAP = 200
   const cap = await queryOne<{ value: string }>(
     `select pf.value from users u
-       join plans p on p.key = u.plan
+       join plans p on p.key = ${currentPlanSql('u')}
        join plan_features pf on pf.plan_id = p.id and pf.feature_key = 'conversations_per_day'
       where u.id = $1`, [res.locals.userId])
   const perDay = cap ? parseInt(cap.value, 10) : NaN

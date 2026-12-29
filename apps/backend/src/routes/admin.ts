@@ -128,7 +128,13 @@ router.patch('/words/:id', requireAdmin, requirePermission('content.edit'), asyn
 router.delete('/words/:id', requireAdmin, requirePermission('content.edit'), asyncHandler(async (req, res) => {
   // The word first: if something still uses it the delete fails, and it must
   // not be left behind without its text.
-  await query('delete from words where id = $1', [req.params.id])
+  try {
+    await query('delete from words where id = $1', [req.params.id])
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23503') throw err
+    res.status(409).json({ data: null, error: 'This word is used in a lesson or by a child. Remove it there first.' })
+    return
+  }
   await deleteEntityTranslations('word', String(req.params.id))
   res.json({ data: { ok: true }, error: null })
 }))

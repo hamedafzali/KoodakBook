@@ -226,7 +226,8 @@ router.post('/story', requireAuth, requireChildOwner, async (req, res) => {
      values ($1, $2, $3, $4, now())
      on conflict (child_id, story_id) do update
        set last_page    = excluded.last_page,
-           completed    = excluded.completed,
+           -- Opening a finished story again must not un-finish it.
+           completed    = child_story_progress.completed or excluded.completed,
            replay_count = case when excluded.completed then child_story_progress.replay_count + 1 else child_story_progress.replay_count end,
            last_read_at = now()
      returning *`,

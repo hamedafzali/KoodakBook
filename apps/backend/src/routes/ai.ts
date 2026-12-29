@@ -9,6 +9,7 @@ import { parseSceneRef, isTranslationLang, langEnglishName } from '@koodakbook/s
 import { asyncHandler } from '../lib/asyncHandler'
 import { notifyAiFailure } from '../lib/adminNotify'
 import { isTrialEligible, trialExpiresAt, TRIAL_PLAN_KEY, TRIAL_DURATION_DAYS } from '../lib/tempPremiumTrial'
+import { currentPlanSql, mayGrantTempPlan, type PlanRow } from '../lib/accountPlan'
 
 const router = Router()
 
@@ -43,9 +44,9 @@ router.post('/stories/generate', requireAuth, requireChildOwner, async (req, res
   // uncapped plan is the one real runaway-bill vector. 20/day stays "unlimited"
   // in UX (no family reaches it) while stopping runaway/abuse.
   const DAILY_STORY_HARD_CAP = 20
-  const capRow = await queryOne<{ value: string; plan: string }>(
-    `select pf.value, u.plan from users u
-       join plans p on p.key = u.plan
+  const capRow = await queryOne<{ value: string }>(
+    `select pf.value from users u
+       join plans p on p.key = ${currentPlanSql('u')}
        join plan_features pf on pf.plan_id = p.id and pf.feature_key = 'ai_stories_per_day'
       where u.id = $1`,
     [res.locals.userId],
@@ -66,7 +67,9 @@ router.post('/stories/generate', requireAuth, requireChildOwner, async (req, res
     // trigger streak, grant a short premium window and let THIS request
     // through instead of also blocking the moment that earned it.
     let unlockedTrial = false
-    if (capRow?.plan === 'free') {
+    const account = await queryOne<PlanRow>(
+      'select plan, plan_expires_at, stripe_subscription_id from users where id = $1', [res.locals.userId])
+    if (mayGrantTempPlan(account)) {
       const now = new Date().toISOString()
       await query(
         `insert into ai_cap_hits (user_id, hit_date) values ($1, current_date)

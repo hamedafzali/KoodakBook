@@ -5,16 +5,24 @@ import { requireChildOwner } from '../middleware/childOwner'
 import { computeStreak } from '../lib/streak'
 import { childView } from '../lib/childView'
 import { isRewardEligible, rewardExpiresAt, REWARD_PLAN_KEY, REWARD_DURATION_DAYS } from '../lib/engagementReward'
+import { mayGrantTempPlan, type PlanRow } from '../lib/accountPlan'
 
 const router = Router()
 
 router.get('/:child_id', requireAuth, requireChildOwner, async (req, res) => {
   const { child_id } = req.params
 
-  const [child, sessions, wordProgress, storyProgress, lessonProgress, badges, practiceWords, account] = await Promise.all([
+  const [child, sessions, playedDays, wordProgress, storyProgress, lessonProgress, badges, practiceWords, account] = await Promise.all([
     queryOne('select * from children where id = $1', [child_id]),
     query(
-      'select started_at, duration_sec from child_sessions where child_id = $1 order by started_at desc limit 30',
+      'select started_at, duration_sec from child_sessions where child_id = $1 order by started_at desc limit 5',
+      [child_id]
+    ),
+    // One row per day played, for the streak. Counting days out of the latest
+    // sessions lost the streak of a child who opens the app many times a day.
+    query<{ day: string }>(
+      `select distinct (started_at at time zone 'utc')::date::text as day
+         from child_sessions where child_id = $1 order by day desc limit 1000`,
       [child_id]
     ),
     query('select mastery from child_word_progress where child_id = $1', [child_id]),
@@ -48,7 +56,8 @@ router.get('/:child_id', requireAuth, requireChildOwner, async (req, res) => {
     // deliberately its own tiny query rather than joining onto one of the
     // child-scoped queries above, since this is account-level, not
     // child-level, data.
-    queryOne<{ plan: string }>('select plan from users where id = $1', [res.locals.userId]),
+    queryOne<PlanRow>(
+      'select plan, plan_expires_at, stripe_subscription_id from users where id = $1', [res.locals.userId]),
   ])
 
   if (!child) { res.status(404).json({ data: null, error: 'Child not found' }); return }
@@ -61,30 +70,20 @@ router.get('/:child_id', requireAuth, requireChildOwner, async (req, res) => {
   // on every request, so there is nothing to "use up" across days — a real
   // second gap on a later day gets its own fresh grace token next time this
   // runs. Note this also smooths the pre-existing "haven't opened the app
-  // yet today" case (today isn't in sessionDays yet) into the same grace
+  // yet today" case (today isn't in playedDays yet) into the same grace
   // step, which is a reasonable side effect: a streak that was intact through
   // yesterday shouldn't read as broken before today's session has happened.
-  // node-postgres returns timestamps as JS Date objects, so normalize through
-  // Date() before slicing the YYYY-MM-DD day key (a raw .slice() on a Date throws).
-  const sessionDays = [...new Set(
-    (sessions as { started_at: string | Date }[]).map(
-      s => new Date(s.started_at).toISOString().slice(0, 10)
-    )
-  )].sort().reverse()
-
   const today = new Date().toISOString().slice(0, 10)
-  const streak_days = computeStreak(sessionDays, today)
+  const streak_days = computeStreak(playedDays.map(d => d.day), today)
 
   // Engagement reward (lib/engagementReward.ts): a free account with a real
   // streak on THIS child gets a short, occasional premium window — a carrot,
   // not a response to hitting a limit (that's the separate trial in
-  // lib/tempPremiumTrial.ts / routes/ai.ts). Only checked for free accounts;
-  // already-premium or already-in-a-temp-window accounts have plan !== 'free'
-  // so this is a natural no-op for them without extra bookkeeping — the next
-  // check after the reward plan lapses is what re-arms it, same pattern the
-  // existing trial relies on for its own re-grants.
+  // lib/tempPremiumTrial.ts / routes/ai.ts). Only checked for accounts
+  // without a running plan; the next check after the reward plan lapses is
+  // what re-arms it, subject to its cooldown.
   let reward_unlocked_days: number | undefined
-  if (account?.plan === 'free') {
+  if (mayGrantTempPlan(account)) {
     const nowIso = new Date().toISOString()
     const lastGrant = await queryOne<{ granted_at: string }>(
       `select granted_at::text as granted_at from temp_premium_grants
@@ -137,7 +136,7 @@ router.get('/:child_id', requireAuth, requireChildOwner, async (req, res) => {
       lessons_completed,
       xp,
       mastery_breakdown,
-      recent_sessions: sessions.slice(0, 5),
+      recent_sessions: sessions,
       recent_badges: badges,
       practice_words: practiceWords,
       // Present only on the request that just granted it, same one-shot

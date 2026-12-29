@@ -7,6 +7,7 @@ import { signParentToken, signChildToken } from '../lib/jwt'
 import { clientIp } from '../lib/clientIp'
 import { createLimiter } from '../lib/rateLimit'
 import { takeAttempt, clearAttempts } from '../lib/attemptLock'
+import { currentPlanSql } from '../lib/accountPlan'
 import { requireAuth, requireParent } from '../middleware/auth'
 
 const router = Router()
@@ -241,7 +242,8 @@ router.post('/logout', requireAuth, (_req, res) => {
 // to decide whether the parent gate should set a new PIN or ask for the existing.
 router.get('/me', requireAuth, async (_req, res) => {
   const user = await queryOne<{ id: string; email: string; plan: string; plan_expires_at: string | null; parent_pin_hash: string | null }>(
-    'select id, email, plan, plan_expires_at, parent_pin_hash from users where id = $1',
+    `select u.id, u.email, ${currentPlanSql('u')} as plan, u.plan_expires_at, u.parent_pin_hash
+       from users u where u.id = $1`,
     [res.locals.userId]
   )
   if (!user) { res.status(404).json({ data: null, error: 'Not found' }); return }
